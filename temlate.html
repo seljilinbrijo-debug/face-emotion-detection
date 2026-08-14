@@ -1,1 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Face Emotion Detection</title>
 
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 40px;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+        }
+
+        .camera-container {
+            display: inline-block;
+            position: relative;
+        }
+
+        video {
+            width: 640px;
+            max-width: 90vw;
+            border-radius: 15px;
+        }
+
+        #emotion {
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+
+        #confidence {
+            font-size: 20px;
+            margin-top: 10px;
+        }
+
+        button {
+            margin-top: 25px;
+            padding: 12px 25px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>AI Face Emotion Detection</h1>
+
+    <div class="camera-container">
+        <video id="video" autoplay playsinline></video>
+    </div>
+
+    <div id="emotion">
+        Emotion: Waiting...
+    </div>
+
+    <div id="confidence">
+        Confidence: -
+    </div>
+
+    <button onclick="startCamera()">
+        Start Camera
+    </button>
+
+    <script>
+        const video = document.getElementById("video");
+        const emotionText = document.getElementById("emotion");
+        const confidenceText = document.getElementById("confidence");
+
+        async function startCamera() {
+
+            try {
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: true
+                });
+
+                video.srcObject = stream;
+
+                detectEmotion();
+
+            } catch (error) {
+
+                alert("Camera permission required!");
+
+                console.error(error);
+            }
+        }
+
+
+        async function detectEmotion() {
+
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext("2d");
+
+            canvas.width = 640;
+            canvas.height = 480;
+
+            setInterval(async () => {
+
+                if (!video.videoWidth) {
+                    return;
+                }
+
+                context.drawImage(
+                    video,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                const image = canvas.toDataURL("image/jpeg");
+
+                try {
+
+                    const response = await fetch("/analyze", {
+
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            image: image
+                        })
+
+                    });
+
+                    const data = await response.json();
+
+                    if (data.error) {
+
+                        emotionText.innerText =
+                            "Emotion: Face not detected";
+
+                        confidenceText.innerText = "";
+
+                    } else {
+
+                        emotionText.innerText =
+                            "Emotion: " +
+                            data.emotion.toUpperCase();
+
+                        confidenceText.innerText =
+                            "Confidence: " +
+                            data.confidence +
+                            "%";
+                    }
+
+                } catch (error) {
+
+                    console.error(error);
+
+                }
+
+            }, 1000);
+        }
+    </script>
+
+</body>
+</html>
